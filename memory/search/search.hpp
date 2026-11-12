@@ -6,17 +6,21 @@
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
+#include <atomic>
 #include "region.hpp"
 #include "memory.hpp"
 #include "core.hpp"
 
-// Search result structure
+// Hard cap on stored results. Do NOT reserve this up front; reserve INITIAL_RESERVE
+// and let the vector grow.
+#define RESERVE_SIZE 40000000
+#define INITIAL_RESERVE (1u << 20)
+
 struct MemorySearchResult {
     uint64_t address;
     std::vector<uint8_t> currentValue;
     std::vector<uint8_t> previousValue;
     bool watched;
-    char description[256];
 };
 
 
@@ -44,16 +48,27 @@ struct MemorySearchOptions {
     float decreasedBy;
     float increasedByPercent;
     float decreasedByPercent;
+
+    bool  unknownInitial;
 };
+
+#define COMPARE_UNKNOWN_INITIAL 9
 
 // Global search state
 extern std::vector<MemorySearchResult> g_searchResults;
 extern int g_searchDepth;
 extern MemorySearchOptions g_currentOptions;
 
+// Live scan status for the UI: phase 0=idle, 1=taking snapshot, 2=comparing; percent 0..100
+extern std::atomic<int> g_scanPhase;
+extern std::atomic<int> g_scanPercent;
+
 // Function declarations
 int GetTypeSize(int type);
 void MemorySearch_FirstScan(DWORD pid);
+void MemorySearch_FirstScanUnknown(DWORD pid);
+bool MemorySearch_HasSnapshot();
+uint64_t MemorySearch_SnapshotBytes();
 void MemorySearch_NextScan(DWORD pid);
 void MemorySearch_Reset();
 void MemorySearch_AddWatch(int index);

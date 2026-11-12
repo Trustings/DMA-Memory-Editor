@@ -117,9 +117,10 @@ void imGuiMenu::process_tab_render() {
                 ImGui::Separator();
 
                 // Optional search/filter (uncomment if needed)
-                // static char searchBuf[128] = "";
-                // ImGui::InputText("##Search", searchBuf, sizeof(searchBuf));
-                // ImGui::Separator();
+                 static char searchBuf[128] = "";
+                 ImGui::SetNextItemWidth(820);
+                 ImGui::InputText("##Search", searchBuf, sizeof(searchBuf));
+                 ImGui::Separator();
 
                 // Use a child window for scrolling if you have many processes
                 ImGui::BeginChild("##ProcessListChild", ImVec2(0, 200), false);
@@ -131,7 +132,7 @@ void imGuiMenu::process_tab_render() {
                              processes[i].dwPID, processes[i].szNameLong);
 
                     // Optional: Add filtering logic here
-                    // if (searchBuf[0] && !strstr(processEntry, searchBuf)) continue;
+                     if (searchBuf[0] && !strstr(processEntry, searchBuf)) continue;
 
                     if (ImGui::Selectable(processEntry)) {
 
@@ -283,6 +284,7 @@ void CopyToClipboard(const char* text) {
                 }
             }
 
+            if (selectedCompare != COMPARE_UNKNOWN_INITIAL) {
             // Value input based on type
             if (selectedType == 6) { // String
                 ImGui::Text("String:");
@@ -329,13 +331,14 @@ void CopyToClipboard(const char* text) {
                     }
                 }
             }
+            }
 
             ImGui::Separator();
 
             // Compare type selection
             const char* compareTypes[] = {
                 "Exact Value", "Increased", "Decreased", "Unchanged", "Changed",
-                "Increased by", "Decreased by", "Increased by %", "Decreased by %"
+                "Increased by", "Decreased by", "Increased by %", "Decreased by %", "Unknown Initial Value"
             };
             ImGui::Text("Compare:");
             ImGui::SameLine();
@@ -436,6 +439,20 @@ void CopyToClipboard(const char* text) {
                 selectedResult = -1;
                 state1_s.currentPage = 0;
             }
+
+            if (MemorySearch_HasSnapshot()) {
+                ImGui::SameLine();
+                ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f),
+                                   "Snapshot: %.1f MB: change compare and begin next scan",
+                                   MemorySearch_SnapshotBytes() / (1024.0 * 1024.0));
+            }
+
+            if (g_scanPhase != 0) {
+                ImGui::SameLine();
+                ImGui::ProgressBar(g_scanPercent / 100.0f, ImVec2(220, 0),
+                                   g_scanPhase == 1 ? "Snapshotting..." : "Comparing...");
+            }
+
 
             // Search info
 

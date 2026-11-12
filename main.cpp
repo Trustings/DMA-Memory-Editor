@@ -10,6 +10,7 @@ void Render_begin(){
 
 int main()
 {
+
     pthread_t thread_id;
 
     pthread_create(&thread_id, NULL, sync_operations, NULL);
