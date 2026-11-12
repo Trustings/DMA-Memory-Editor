@@ -3,7 +3,7 @@
 pthread_mutex_t mutex0;
 bool has_lock = false;
 
-pthread_t thread_id1 = NULL;
+pthread_t thread_id1;
 
 struct state0 state0_s = { .firstTimeInTab = false,
                           .firstTimeInTab_Completed = false,
