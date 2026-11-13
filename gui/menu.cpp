@@ -118,7 +118,7 @@ void imGuiMenu::process_tab_render() {
 
                 // Optional search/filter (uncomment if needed)
                  static char searchBuf[128] = "";
-                 ImGui::SetNextItemWidth(820);
+                 ImGui::SetNextItemWidth(780);
                  ImGui::InputText("##Search", searchBuf, sizeof(searchBuf));
                  ImGui::Separator();
 

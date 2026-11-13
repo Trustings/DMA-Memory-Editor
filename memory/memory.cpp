@@ -974,58 +974,6 @@ std::vector<int> GetPidListFromName(std::string name)
 
 #endif
 
-
-void DebugAllModules()
-{
-    PVMMDLL_MAP_MODULE pModuleMap = NULL;
-    if (!VMMDLL_Map_GetModuleU(hVMM, process_id, &pModuleMap, NULL)) {
-        printf("[!] Failed to get module list\n");
-        return;
-    }
-
-    printf("\n[>] ALL MODULES IN PROCESS %d:\n", process_id);
-    printf("=================================================================\n");
-
-    for (DWORD i = 0; i < pModuleMap->cMap; i++) {
-        PVMMDLL_MAP_MODULEENTRY pEntry = pModuleMap->pMap + i;
-
-        printf("[%3d] 0x%-14llX 0x%-12llX %s\n",
-               i,
-               pEntry->vaBase,
-               pEntry->cbImageSize,
-               pEntry->uszText);
-    }
-
-    printf("[+] Total modules: %d\n", pModuleMap->cMap);
-
-    // Find potential game executables
-    printf("\n[>] POTENTIAL GAME EXECUTABLES:\n");
-    printf("=================================================================\n");
-
-    for (DWORD i = 0; i < pModuleMap->cMap; i++) {
-        PVMMDLL_MAP_MODULEENTRY pEntry = pModuleMap->pMap + i;
-        std::string name = pEntry->uszText;
-
-        // Look for game-related names
-        if (name.find(".exe") != std::string::npos ||
-            name.find("r5apex") != std::string::npos ||
-            name.find("apex") != std::string::npos ||
-            name.find("R5") != std::string::npos ||
-            pEntry->cbImageSize > 0x1000000) {  // > 16MB
-
-            printf("  -> 0x%-14llX 0x%-12llX (%llu MB) %s\n",
-                   pEntry->vaBase,
-                   pEntry->cbImageSize,
-                   pEntry->cbImageSize / (1024 * 1024),
-                   pEntry->uszText);
-        }
-    }
-
-    VMMDLL_MemFree(pModuleMap);
-}
-
-
-
 void UpdateKeys()
 {
     uint8_t previous_key_state_bitmap[64] = { 0 };

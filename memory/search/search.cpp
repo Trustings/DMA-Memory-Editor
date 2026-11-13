@@ -261,7 +261,7 @@ static int g_snapshotAlignment = 0;
 static std::atomic<unsigned> g_resetGen(0);   // bumped by Reset to cancel a running scan
 
 #define SNAPSHOT_MAX_BYTES      (4ull << 30)   // stop snapshotting beyond 4 GB
-#define SNAPSHOT_WRITABLE_ONLY  true           // game values live in writable memory
+#define SNAPSHOT_WRITABLE_ONLY  true         
 
 static const uint64_t PAGE_SZ         = 0x1000;
 static const size_t   PAGES_PER_BATCH = 4096;  // 16 MB per DMA execute

@@ -219,6 +219,4 @@ const char* LPWSTR_TO_CC(LPWSTR in);
 
 LPSTR CC_TO_LPSTR(const char* in);
 
-void DebugAllModules();
-
 
