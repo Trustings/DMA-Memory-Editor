@@ -27,7 +27,7 @@ extern int gdb_stdout;
 extern int breakpoint_count;
 extern int watchpoint_count;
 
-#define MAX_WATCHPOINTS 20
+#define MAX_WATCHPOINTS 40000
 
 // Declare wp_buffer as a vector of atomic elements
 extern uint64_t wp_buffer[MAX_WATCHPOINTS];
@@ -37,10 +37,9 @@ struct gdb_state{
 
     bool gdb_start_init;
     bool wp_started;
-    std::atomic <bool> InContinue;
-    std::atomic <bool> WaitForStop;
-    std::atomic <bool> ReadRegister;
-
+    std::atomic<bool> interruptCalled;
+    std::atomic<bool> WaitForStopCompleted;
+    std::atomic<int>  WaitForStopCount;
 };
 
 extern struct gdb_state gdb_state_c;

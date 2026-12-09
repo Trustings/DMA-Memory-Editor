@@ -114,6 +114,7 @@ void* sync_operations(void* arg){
                 if(gdb_state_c.gdb_start_init && state1_s.FindAccessesesClicked){
                     if(gdb_init() == 1 && state1_s.FindAccessesesClicked){
                         gdb_state_c.gdb_start_init = false;
+                        gdb_state_c.wp_started = false;
                     } else {
                         printf("gdb failed to initialize!");
                         abort();
@@ -122,75 +123,41 @@ void* sync_operations(void* arg){
 
                     if(!gdb_state_c.wp_started && state1_s.FindAccessesesClicked){
                         if(gdb_set_watchpoint_hardware(state1_s.strtol_result) == 0 && state1_s.FindAccessesesClicked){
-                            gdb_state_c.wp_started = true;
 
                             gdb_continue();
-                            gdb_wait_for_stop(30000);
 
-                            uint64_t wp_addr = gdb_read_register("rip");
+                            uint64_t wp_addr = 0;
+                            int result = 2;
+                            if(gdb_wait_for_stop(30000) == 1){
+                                if(gdb_state_c.interruptCalled || !state1_s.FindAccessesesClicked) break;
+                                wp_addr = gdb_read_register("rip");
+                                result = wp_helper(wp_addr);
+                                    gdb_clear_all_watchpoints();
+                                    gdb_continue();
+
+                            } else {
+                                watchpoint_count++;
+                                gdb_send_interrupt();
+                                gdb_clear_all_watchpoints();
+                                gdb_continue();
+                            }
 
                             printf("RIP at wp: 0x%llx\n", wp_addr);
-
-                            int result = wp_helper(wp_addr);
 
                             if (result == 1 && state1_s.FindAccessesesClicked){
                                 printf("New wp addr at 0x%llx\n", wp_addr);
                             } else if (result == 0 && state1_s.FindAccessesesClicked) {
                                 printf("Duplicate wp addr 0x%llx...skipping\n", wp_addr);
                             } else {
-                                printf("Buffer full, MAX_WATCHPOINTS hit\n");
-                                state1_s.wp_loop_completed = true;
+                                printf("No new addr hit or Buffer full, MAX_WATCHPOINTS hit\n");
+
                             }
 
-                        } else {
-                            gdb_clear_all_watchpoints();
-                            gdb_cleanup();
-                            state1_s.wp_loop_completed = true;
-
                         }
-
                     }
-
-
-
                 }
-
-                if(!state1_s.wp_loop_completed && state1_s.FindAccessesesClicked){
-                    gdb_continue();
-                    gdb_wait_for_stop(30000);
-
-                    uint64_t wp_addr = gdb_read_register("rip");
-
-                    printf("RIP at wp: 0x%llx\n", wp_addr);
-
-                    int result = wp_helper(wp_addr);
-
-                    if (result == 1 && state1_s.FindAccessesesClicked){
-                        printf("New wp addr at 0x%llx\n", wp_addr);
-                    } else if (result == 0 && state1_s.FindAccessesesClicked) {
-                        printf("Duplicate wp addr 0x%llx...skipping\n", wp_addr);
-                    } else {
-                        printf("Buffer full, MAX_WATCHPOINTS hit\n");
-                        gdb_clear_all_watchpoints();
-                        gdb_cleanup();
-
-                        memset(wp_buffer, 0, sizeof(wp_buffer));
-
-                        wp_buffer[MAX_WATCHPOINTS] = {0};
-
-
-                        watchpoint_count = 0;
-
-
-                        state1_s.wp_loop_completed = true;
-                        state1_s.FindAccessesesClicked = false;
-                    }
-
-                }
-
             }
             #endif
-
 
         }
     }

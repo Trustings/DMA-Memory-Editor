@@ -618,10 +618,6 @@ void CopyToClipboard(const char* text) {
                             if (ImGui::MenuItem("Find what accesses this address")){
 
                                 state1_s.FindAccessesesClicked = true;
-                                state1_s.wp_loop_completed = false;
-
-                                gdb_state_c.wp_started = false;
-                                gdb_state_c.gdb_start_init = true;
 
                                 char *endptr;
                                 long int result;
@@ -772,21 +768,20 @@ void CopyToClipboard(const char* text) {
                     ImGui::SameLine(rightSideX);
                     if (ImGui::Button("Exit accesses tab", ImVec2(buttonWidth, 0.0f))) {
 
+                        state1_s.FindAccessesesClicked = false;
+                        state1_s.wp_loop_completed = true;
+                        gdb_state_c.wp_started = true;
+                        gdb_state_c.gdb_start_init = true;
 
-                            gdb_send_interrupt();
+                        if (gdb_pid > 0){
+                            gdb_cleanup();
+                        }
 
-                            memset(wp_buffer, 0, sizeof(wp_buffer));
+                        memset(wp_buffer, 0, sizeof(wp_buffer));
 
-                            wp_buffer[MAX_WATCHPOINTS] = {0};
+                        wp_buffer[MAX_WATCHPOINTS] = {0};
 
-                            watchpoint_count = 0;
-
-                            state1_s.wp_loop_completed = true;
-                            state1_s.FindAccessesesClicked = false;
-                            gdb_state_c.wp_started = true;
-                            gdb_state_c.gdb_start_init = false;
-
-
+                        watchpoint_count = 0;
 
                     }
 
@@ -794,7 +789,7 @@ void CopyToClipboard(const char* text) {
 
                     for (int i = 0; i <= MAX_WATCHPOINTS; i++) {
                         // Skip if the watchpoint value is 0
-                        if (wp_buffer[i] <= 1) {
+                        if (wp_buffer[i] <= 1 ) {
                             continue;
                         }
 

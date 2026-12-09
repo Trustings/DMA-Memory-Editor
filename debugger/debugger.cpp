@@ -15,9 +15,9 @@ static bool g_verbose = true;  // Toggle verbose output
 struct gdb_state gdb_state_c = {
     .gdb_start_init = true,
     .wp_started = false,
-    .InContinue = false,
-    .WaitForStop = false,
-    .ReadRegister = false,
+    .interruptCalled = false,
+    .WaitForStopCompleted = false,
+    .WaitForStopCount = 0,
 };
 
 void gdb_set_verbose(bool verbose) {
@@ -54,7 +54,7 @@ static int read_until_prompt_silent(int fd, char* buffer, size_t buffer_size, in
     while (!found_prompt && pos < buffer_size - 1) {
         auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                            std::chrono::steady_clock::now() - start).count();
-        if (elapsed >= timeout_ms) break;
+        if (elapsed >= timeout_ms || gdb_state_c.interruptCalled) break;
 
         FD_ZERO(&fds);
         FD_SET(fd, &fds);
@@ -81,6 +81,7 @@ static int read_until_prompt_silent(int fd, char* buffer, size_t buffer_size, in
     // successful-but-empty response. Callers (gdb_wait_for_stop especially)
     // rely on this to know whether GDB actually stopped or we just ran out
     // of time waiting.
+
     if (!found_prompt) return -1;
 
     buffer[pos] = '\0';
@@ -122,7 +123,7 @@ static int send_gdb_command_fast(const char* cmd, char* response, size_t resp_si
     if (len >= 0 && response) {
         strncpy(response, output, resp_size - 1);
 
-      //  printf("%s\n", response);
+        //  printf("%s\n", response);
 
         response[resp_size - 1] = '\0';
         return 0;
@@ -155,6 +156,9 @@ static void gdb_signal_handler(int sig) {
 int gdb_init(void) {
     printf("[DEBUG] Starting GDB process...\n");
     g_cleanup_done = false;
+    gdb_state_c.interruptCalled= false;
+    gdb_state_c.WaitForStopCompleted = false;
+    gdb_state_c.WaitForStopCount = 0;
 
     int stdin_pipe[2], stdout_pipe[2];
     if (pipe(stdin_pipe) < 0 || pipe(stdout_pipe) < 0) { perror("pipe"); return 0; }
@@ -220,10 +224,13 @@ void gdb_cleanup(void) {
         // actually accept commands again.
         gdb_send_interrupt();
         char resp[4096];
+
+        while(!gdb_state_c.WaitForStopCompleted && gdb_state_c.WaitForStopCount <= 0);
         read_until_prompt_silent(gdb_stdout, resp, sizeof(resp), 300);
 
         // Remove everything we planted on the target.
         send_gdb_command_fast("delete", NULL, 0, 200);
+        send_gdb_command_fast("y", NULL, 0, 200);
 
         // This is a remote target (`target remote localhost:1234`), so GDB
         // doesn't own the inferior process -- detach rather than kill, so
@@ -243,6 +250,7 @@ void gdb_cleanup(void) {
     safe_close(&gdb_stdout);
     breakpoint_count = 0;
     watchpoint_count = 0;
+
 }
 
 int gdb_set_breakpoint_hardware(uint64_t address) {
@@ -290,18 +298,17 @@ int gdb_remove_watchpoint(uint64_t address) {
 
 void gdb_clear_all_watchpoints(void) {
     send_gdb_command_fast("delete", NULL, 0, 50);
+    send_gdb_command_fast("y", NULL, 0, 50);
     watchpoint_count = 0;
 }
 
 int gdb_continue(void) {
 
-    gdb_state_c.InContinue = true;
 
     if (gdb_stdin < 0) return -1;
     const char* cmd = "continue\n";
     write_all(gdb_stdin, cmd, strlen(cmd));
 
-    gdb_state_c.InContinue = false;
     return 0;
 }
 int gdb_single_step(void) {
@@ -310,9 +317,7 @@ int gdb_single_step(void) {
 }
 
 int gdb_wait_for_stop(int timeout_ms) {
-    gdb_state_c.WaitForStop = true;
     if (gdb_stdout < 0) return 0;
-
     // Do NOT send any command here. GDB is currently blocked executing
     // `continue` and will not read new stdin commands until it regains
     // control (breakpoint/signal hit). Writing polling commands like
@@ -326,18 +331,24 @@ int gdb_wait_for_stop(int timeout_ms) {
     // moment it stops, with no input required from us. Just wait for it.
     char response[8192];
     int len = read_until_prompt_silent(gdb_stdout, response, sizeof(response), timeout_ms);
-    if (len < 0) return 0; // timed out, still running (or pipe error)
+    if (len < 0){
+        gdb_state_c.WaitForStopCompleted = true;
+        gdb_state_c.WaitForStopCount++;
+            return 0;
+    }
+
+    // timed out, still running (or pipe error)
 
     if (g_verbose && response[0] != '\0') {
         printf("[GDB <-] %s\n", response);
     }
-    gdb_state_c.WaitForStop = false;
+
+    gdb_state_c.WaitForStopCompleted = true;
+    gdb_state_c.WaitForStopCount++;
     return 1;
 }
 
 uint64_t gdb_read_register(const char* reg_name) {
-
-    gdb_state_c.ReadRegister = true;
 
     char response[32768];
     memset(response, 0, sizeof(response));
@@ -358,7 +369,6 @@ uint64_t gdb_read_register(const char* reg_name) {
         return strtoull(pos, NULL, 16);
     }
 
-    gdb_state_c.ReadRegister = false;
     return 0;
 }
 
@@ -614,6 +624,8 @@ void gdb_restore_context(const DebuggerContext* ctx) {
 }
 
 void gdb_send_interrupt(void) {
+
+    gdb_state_c.interruptCalled = true;
     // gdb_stdin is a pipe, not a real TTY, so writing the raw 0x03 byte
     // does nothing -- the terminal line discipline is what normally turns
     // Ctrl-C into SIGINT, and pipes don't do that translation. Signal the

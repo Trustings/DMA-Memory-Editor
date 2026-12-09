@@ -25,11 +25,10 @@ You must have these socket connections configured in your qemu configuration.
 
 `-gdb tcp::1234`   
 
-To use the debugging features you must have gdb installed       
 
-Debian/Ubuntu
+Debian/Ubuntu dependencies
 ```
-sudo apt install gdb 
+sudo apt install gcc cmake gdb libfuse-dev libglfw3-dev 
 ```
 
 Please note: To have this run successfully on your Linux machine you must configure your backend as such. https://github.com/ufrisk/LeechCore/wiki/Device_QEMU 
